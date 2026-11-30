@@ -104,15 +104,15 @@ The demo bot is throwaway code. Do not grow it into the product.
 
 **Goal:** a deployable empty service with a database and validated config.
 
-- [ ] Repository, TypeScript project, lint, format, test runner (D-010)
-- [ ] Module layout: `channel`, `conversation`, `booking`, `admin`, `scheduler`, `notifications`, `config`, `i18n`, `db` (D-016)
-- [ ] PostgreSQL schema and versioned migrations for all PRD section 14 entities
-- [ ] Config schema, loader and validator; sample client config (D-030, D-031)
-- [ ] Seed step: config to database, without overwriting supplier edits (D-031)
-- [ ] Message catalogue with `en` and `hi`, plus Indian number formatting
-- [ ] Structured logging with correlation IDs; health endpoint
-- [ ] CI running tests
-- [ ] Server with Caddy (TLS) and PostgreSQL; a staging instance; a basic deploy script (D-014)
+- [x] Repository, TypeScript project, lint, format, test runner (D-010)
+- [x] Module layout: `channel`, `conversation`, `booking`, `admin`, `scheduler`, `notifications`, `config`, `i18n`, `db` (D-016)
+- [x] PostgreSQL schema and versioned migrations for all PRD section 14 entities
+- [x] Config schema, loader and validator; sample client config (D-030, D-031)
+- [x] Seed step: config to database, without overwriting supplier edits (D-031)
+- [x] Message catalogue with `en` and `hi`, plus Indian number formatting
+- [x] Structured logging with correlation IDs; health endpoint
+- [x] CI running tests
+- [ ] Server with Caddy (TLS) and PostgreSQL; a staging instance; a basic deploy script (D-014) — scripts written in `deploy/`, not yet run on a server
 
 Covers: T-08, T-11, T-12, T-16, and the start of T-10 and T-13.
 

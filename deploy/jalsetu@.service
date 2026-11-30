@@ -1,0 +1,23 @@
+[Unit]
+Description=JalSetu (%i)
+After=network-online.target postgresql.service
+Wants=network-online.target
+
+[Service]
+User=jalsetu-%i
+WorkingDirectory=/opt/jalsetu/%i/app
+# HOST and PORT for this client
+EnvironmentFile=/etc/jalsetu/%i/service.env
+Environment=NODE_ENV=production
+Environment=CONFIG_PATH=/etc/jalsetu/%i/config.yaml
+LoadCredentialEncrypted=database_url:/etc/jalsetu/%i/database_url.cred
+ExecStart=/usr/bin/node dist/index.js
+Restart=on-failure
+RestartSec=5
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+
+[Install]
+WantedBy=multi-user.target

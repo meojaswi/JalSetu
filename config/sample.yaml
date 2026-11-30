@@ -1,0 +1,75 @@
+# Sample client configuration (PRD section 11). Secrets never go in this file.
+config_version: 1
+
+business:
+  name: 'Shree Ganesh Water Suppliers'
+  code: 'SG'
+  timezone: 'Asia/Kolkata'
+  currency: 'INR'
+  contact_phone: '+919000000000'
+  privacy_notice_url: 'https://example.com/privacy'
+
+whatsapp:
+  phone_number_id: '000000000000000'
+  waba_id: '000000000000000'
+
+# Seeded once, then edited from WhatsApp (D-031).
+roles:
+  owners: ['+919000000001']
+  managers: []
+  staff: ['+919000000002']
+
+languages:
+  default: 'en'
+  enabled: ['en', 'hi']
+
+products:
+  - { id: 'q5k', litres: 5000, price: 900 }
+  - { id: 'q10k', litres: 10000, price: 1500 }
+
+areas:
+  - { name: 'Whitefield', pincodes: ['560066'] }
+  - { name: 'Varthur', pincodes: ['560087'], surcharge: 200 }
+
+# Days that are not listed are closed.
+hours:
+  mon-sat: '06:00-19:00'
+  sun: '06:00-12:00'
+
+holidays: []
+
+slots:
+  # [start, end, capacity in trips]
+  template:
+    mon-sat:
+      - ['06:00', '08:00', 3]
+      - ['08:00', '10:00', 3]
+      - ['10:00', '12:00', 3]
+      - ['14:00', '16:00', 2]
+      - ['16:00', '18:00', 2]
+    sun:
+      - ['06:00', '08:00', 2]
+      - ['08:00', '10:00', 2]
+  booking_window_days: 7
+  cutoff_minutes: 60
+  hold_minutes: 5 # 0 turns holds off
+
+booking:
+  confirmation_mode: 'auto' # auto | manual
+  manual_expiry_minutes: 30
+  cancel_before_minutes: 120
+  reschedule_before_minutes: 120
+  max_reschedules: 2
+  max_active_per_customer: 3
+  max_per_customer_per_slot: 1
+  same_day_allowed: true
+
+notifications:
+  reminders_minutes_before: [60]
+  daily_summary_time: '21:00'
+
+payments:
+  modes: ['cash', 'upi_on_delivery']
+
+features:
+  human_handoff: true
