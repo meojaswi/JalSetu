@@ -26,8 +26,8 @@ Do not delete or rewrite an accepted decision. Add a new one that supersedes it.
 | D-010 | TypeScript on Node.js | Proposed | 1.1 |
 | D-011 | PostgreSQL | Proposed | 1.1 |
 | D-012 | Database-backed queue, no Redis | Proposed | 1.1 |
-| D-013 | Fastify, Kysely, Zod, Vitest | Proposed | 1.1 |
-| D-014 | One Compose stack per client on shared VMs | Proposed | 1.1 |
+| D-013 | Fastify, pg, Zod, Vitest | Proposed | 1.1 |
+| D-014 | One app and database per client on a shared server | Proposed | 1.1 |
 | D-015 | Monitoring and secrets | Proposed | 1.1 |
 | D-016 | Modular monolith | Proposed | 1.1 |
 | D-017 | Persist first, then acknowledge | Proposed | 1.2 |
@@ -97,21 +97,23 @@ Do not delete or rewrite an accepted decision. Add a new one that supersedes it.
 
 ### D-013: Libraries
 **Status:** Proposed
-**Decision:** Fastify (HTTP), Kysely (typed SQL and migrations), Zod (validation), pino (logs), Vitest with Testcontainers (tests).
-**Why:** Kysely keeps the locking SQL explicit.
-**Alternative:** Prisma. Rejected for the booking core, where raw control matters.
+**Decision:** Fastify (HTTP, with its built-in pino logger), `pg` with plain SQL, `node-pg-migrate` (migrations), Zod (validation), Vitest (tests against a local PostgreSQL).
+**Why:** Few dependencies, and the locking SQL stays visible.
+**Alternatives:** Kysely or Prisma. Not needed for a schema this small. Testcontainers: a local database is enough.
 
 ### D-014: Hosting
 **Status:** Proposed (answers PRD open question 7)
-**Decision:** Each client gets its own Compose stack (app and PostgreSQL containers, own volume, network, credentials and backups) on a shared VM in an Indian region, behind Caddy.
-**Why:** Meets data isolation at a cost that fits a ₹1,000–3,000 monthly plan.
-**Trade-off:** A VM failure affects several clients, and the host is a shared point of access. Limit clients per VM, and offer a dedicated VM as a paid option.
-**Check:** The client contract must permit shared hardware. This reading of "independent deployment" should be confirmed.
+**Decision:** One server in an Indian region runs Caddy and one PostgreSQL service. Each client gets its own app process (a systemd service), its own database and database login, its own config, secrets and backups. A login can connect only to its own database. No Docker.
+**Why:** Fewest moving parts, at a cost that fits a ₹1,000–3,000 monthly plan.
+**Alternative:** A separate app and PostgreSQL container per client. Stronger isolation, but more to run.
+**Trade-off:** Clients share the server and the database service, so a failure or compromise there can affect all of them. A client who needs more gets a dedicated server as a paid option.
+**Check:** The client contract must permit shared hardware and a shared database service. This reading of "independent deployment" should be confirmed.
 
 ### D-015: Monitoring and secrets
 **Status:** Proposed
-**Decision:** External uptime monitor on each health endpoint; error tracking (Sentry or self-hosted equivalent) with personal data scrubbed; secrets in SOPS-encrypted files per client, decrypted at deploy.
-**Why:** Cheap, auditable and no secrets in plain text in git.
+**Decision:** Free external uptime monitor on each health endpoint; structured logs with personal data left out; the app messages the operator on repeated errors and dead-lettered jobs. Secrets are encrypted per client with `systemd-creds` and never stored in git.
+**Why:** Meets the PRD need for alerting and encrypted secrets without extra services.
+**Revisit when:** reading logs is no longer enough to find faults. Then add an error tracking service.
 
 ---
 

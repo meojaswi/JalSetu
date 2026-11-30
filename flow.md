@@ -578,4 +578,4 @@ flowchart LR
     G --> H["Go live, 7 days hypercare"]
 ```
 
-Release: tag a version → CI tests and builds image → staging → canary client (back up first) → observe → upgrade other clients one at a time. Roll back by redeploying the previous image; migrations stay backward compatible.
+Release: tag a version → CI runs tests → staging → canary client (back up first) → observe → upgrade other clients one at a time. Roll back by redeploying the previous tag; migrations stay backward compatible.

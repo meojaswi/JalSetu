@@ -111,8 +111,8 @@ The demo bot is throwaway code. Do not grow it into the product.
 - [ ] Seed step: config to database, without overwriting supplier edits (D-031)
 - [ ] Message catalogue with `en` and `hi`, plus Indian number formatting
 - [ ] Structured logging with correlation IDs; health endpoint
-- [ ] Docker image and Compose stack; CI running tests and build
-- [ ] Staging server with TLS and a basic deploy script
+- [ ] CI running tests
+- [ ] Server with Caddy (TLS) and PostgreSQL; a staging instance; a basic deploy script (D-014)
 
 Covers: T-08, T-11, T-12, T-16, and the start of T-10 and T-13.
 
@@ -240,7 +240,7 @@ Covers: C-14, S-10, S-11, S-17.
 
 - [ ] Onboarding and deploy script for a new client (T-13)
 - [ ] Daily encrypted off-site backups; one full restore drill
-- [ ] Uptime monitoring, error tracking, outbound failure alerts
+- [ ] Uptime monitoring, operator error alerts, outbound failure alerts (D-015)
 - [ ] Load test: 50 concurrent conversations, 500 bookings per day, then 10× burst
 - [ ] Security review: secrets, signatures, authorization, rate limits, logs free of tokens
 - [ ] Data retention job and deletion handling
