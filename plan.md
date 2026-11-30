@@ -147,17 +147,19 @@ Covers: T-01, T-02, T-03, T-07 (inbound), T-09, T-15.
 
 **Goal:** a pure domain service that can never overbook. No WhatsApp code in this module.
 
-- [ ] Slot generation from the weekly template; holidays skipped; overrides preserved
-- [ ] Atomic reserve and release (D-020)
-- [ ] State machine with allowed transitions and `booking_events` (see flow.md section 6)
-- [ ] Hold, confirm, pending, accept, reject, expire
-- [ ] Cancel and reschedule with policy checks
-- [ ] Booking rules: active limit, per-slot limit, window, cut-off, same-day
-- [ ] Price calculation (product price plus area surcharge) and snapshot
-- [ ] Booking codes with client prefix
-- [ ] Idempotency key on confirmation
-- [ ] Hold expiry, approval expiry and reconciliation jobs
-- [ ] Unit tests for every transition; concurrency tests against real PostgreSQL
+- [x] Slot generation from the weekly template; holidays skipped; overrides preserved
+- [x] Atomic reserve and release (D-020)
+- [x] State machine with allowed transitions and `booking_events` (see flow.md section 6)
+- [x] Hold, confirm, pending, accept, reject, expire
+- [x] Cancel and reschedule with policy checks
+- [x] Booking rules: active limit, per-slot limit, window, cut-off, same-day
+- [x] Price calculation (product price plus area surcharge) and snapshot
+- [x] Booking codes with client prefix
+- [x] Idempotency key on confirmation
+- [x] Hold expiry, approval expiry and reconciliation jobs
+- [x] Unit tests for every transition; concurrency tests against real PostgreSQL
+
+Implemented in `src/booking/` with jobs in `src/scheduler/`. Not yet done: the admin warning before a request expires (needs notifications, 1.6).
 
 Covers: T-06, T-07 (booking), T-17.
 

@@ -241,6 +241,8 @@ The booking keeps its code and booked price (D-025, D-027).
 - `STOP`: no further non-essential messages. Updates for already active bookings continue until they close.
 - `delete my data`: confirm, then anonymise personal fields and delete addresses and chat payloads. Booking figures are kept for business records. If active bookings exist, they must be cancelled or completed first (D-029).
 
+The worker commits each customer turn with its conversation state, booking changes, and queued replies in one database transaction. After erasure, it sends the final acknowledgement from memory so the erased number stays out of the queue.
+
 ---
 
 ## 5. Booking transaction
@@ -291,6 +293,16 @@ WHERE id = :slot_id
 ```
 
 Reschedule locks both slot rows in ID order to avoid deadlocks.
+
+Engine details (milestone 1.3):
+- Lock order is always customer row, then booking, then slots in ID order. Deadlocks are retried.
+- A hold row gets an internal key. The Confirm button's idempotency key is written to the booking at confirmation, so a repeated Confirm finds it.
+- If the hold timed out or no longer matches the draft, it becomes `EXPIRED` and confirm tries a fresh reservation. That creates a new booking row.
+- The booking window is today plus `booking_window_days - 1` days, in the client time zone.
+- A customer can cancel a `PENDING` request at any time. The cancellation window applies to `CONFIRMED` bookings only. Admins can cancel `PENDING`, `CONFIRMED` and `DISPATCHED` at any time.
+- Admin reschedules skip the customer window and count limits and do not need re-approval.
+- A reschedule that keeps the state still writes a `booking_events` row (`CONFIRMED` to `CONFIRMED`, reason `rescheduled`, old and new slot in `metadata`).
+- The engine does not queue messages. Notifications (1.6) read `booking_events`.
 
 ---
 

@@ -99,6 +99,12 @@ export const configSchema = z
       default: z.enum(LANGUAGES),
       enabled: z.array(z.enum(LANGUAGES)).min(1),
     }),
+    conversation: z
+      .strictObject({
+        session_timeout_minutes: z.int32().positive().default(30),
+        handoff_minutes: z.int32().positive().default(60),
+      })
+      .default({ session_timeout_minutes: 30, handoff_minutes: 60 }),
     products: z
       .array(
         z.strictObject({

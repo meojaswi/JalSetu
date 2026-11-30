@@ -5,3 +5,5 @@ coverage/
 .env.*
 !.env.example
 *.log
+plan.md
+plan-done.md

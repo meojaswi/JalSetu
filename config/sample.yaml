@@ -23,6 +23,10 @@ languages:
   default: 'en'
   enabled: ['en', 'hi']
 
+conversation:
+  session_timeout_minutes: 30
+  handoff_minutes: 60
+
 products:
   - { id: 'q5k', litres: 5000, price: 900 }
   - { id: 'q10k', litres: 10000, price: 1500 }

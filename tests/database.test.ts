@@ -26,7 +26,7 @@ describe.skipIf(!adminUrl)('database', () => {
   const one = async (sql: string) => (await pool.query(sql)).rows[0] as Record<string, unknown>;
 
   it('migrates once', async () => {
-    expect(firstRun).toEqual(['001_initial']);
+    expect(firstRun).toEqual(['001_initial', '002_customer_flows']);
     expect(await migrate(database.url)).toEqual([]);
   });
 

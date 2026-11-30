@@ -5,12 +5,17 @@ export interface ServerDeps {
   logger: FastifyBaseLogger;
   /** Resolves if the database answers. */
   checkDatabase: () => Promise<unknown>;
+  registerChannel?: (app: ReturnType<typeof Fastify>) => void;
 }
 
-export function buildServer({ logger, checkDatabase }: ServerDeps) {
+export function buildServer({ logger, checkDatabase, registerChannel }: ServerDeps) {
   const app = Fastify({
     loggerInstance: logger,
     genReqId: () => randomUUID(),
+    logController: new Fastify.LogController({
+      // The webhook verification token arrives in the URL query string.
+      disableRequestLogging: (request) => request.url.startsWith('/webhook'),
+    }),
   });
 
   app.get('/health', async (request, reply) => {
@@ -23,5 +28,6 @@ export function buildServer({ logger, checkDatabase }: ServerDeps) {
     }
   });
 
+  registerChannel?.(app);
   return app;
 }
