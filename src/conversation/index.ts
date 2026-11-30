@@ -87,6 +87,15 @@ function menu(): Turn {
 }
 
 async function beginHandoff(flow: Flow, turn: Turn, phone: string, key: string): Promise<Turn> {
+  if (flow.testOwnerId !== undefined) {
+    return withNotice(
+      turn,
+      notice(flow, 'menu.contact', {
+        business: flow.config.business.name,
+        phone: flow.config.business.contact_phone,
+      }),
+    );
+  }
   if (flow.config.features.human_handoff && (await relayToSuppliers(flow, phone, key))) {
     await discardDraft(flow, turn.data);
     return {
@@ -309,15 +318,20 @@ export async function handleCustomerMessage(
   input: CustomerInput,
   now = new Date(),
   messageId: string = randomUUID(),
+  testOwnerId?: number,
 ): Promise<CustomerReply[]> {
-  await client.query('INSERT INTO users (phone) VALUES ($1) ON CONFLICT (phone) DO NOTHING', [
-    phone,
-  ]);
+  if (testOwnerId === undefined) {
+    await client.query('INSERT INTO users (phone) VALUES ($1) ON CONFLICT (phone) DO NOTHING', [
+      phone,
+    ]);
+  }
   const {
     rows: [customer],
   } = await client.query<Customer>(
-    'SELECT id, role, blocked, name, language FROM users WHERE phone = $1 FOR UPDATE',
-    [phone],
+    'SELECT id, role, blocked, name, language FROM users WHERE ' +
+      (testOwnerId === undefined ? 'phone = $1' : 'test_owner_id = $1') +
+      ' FOR UPDATE',
+    [testOwnerId ?? phone],
   );
   if (!customer || customer.blocked || customer.role !== 'customer') return [];
   const flow: Flow = {
@@ -326,6 +340,7 @@ export async function handleCustomerMessage(
     now,
     engine: new BookingEngine(client, policyFromConfig(config), () => now),
     userId: Number(customer.id),
+    ...(testOwnerId === undefined ? {} : { testOwnerId }),
     language:
       config.languages.enabled.find((language) => language === customer.language) ??
       config.languages.default,

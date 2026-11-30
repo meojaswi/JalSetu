@@ -1,0 +1,319 @@
+[
+  {
+    "name": "booking_confirmed",
+    "language": "en",
+    "category": "UTILITY",
+    "parameter_format": "POSITIONAL",
+    "components": [
+      {
+        "type": "BODY",
+        "text": "Hi {{1}}, your water delivery {{2}} is confirmed. Quantity: {{3}}. Date: {{4}}. Time: {{5}}. Total: {{6}}.",
+        "example": {
+          "body_text": [["Priya", "SG-1042", "5,000 L", "2026-12-03", "08:00–10:00", "₹1,100"]]
+        }
+      }
+    ]
+  },
+  {
+    "name": "booking_pending",
+    "language": "en",
+    "category": "UTILITY",
+    "parameter_format": "POSITIONAL",
+    "components": [
+      {
+        "type": "BODY",
+        "text": "Your request {{1}} for water delivery on {{2}} at {{3}} is awaiting supplier approval.",
+        "example": {
+          "body_text": [["SG-1042", "2026-12-03", "08:00–10:00"]]
+        }
+      }
+    ]
+  },
+  {
+    "name": "booking_accepted",
+    "language": "en",
+    "category": "UTILITY",
+    "parameter_format": "POSITIONAL",
+    "components": [
+      {
+        "type": "BODY",
+        "text": "Your booking {{1}} was accepted. Delivery is on {{2}} at {{3}}.",
+        "example": {
+          "body_text": [["SG-1042", "2026-12-03", "08:00–10:00"]]
+        }
+      }
+    ]
+  },
+  {
+    "name": "booking_rejected",
+    "language": "en",
+    "category": "UTILITY",
+    "parameter_format": "POSITIONAL",
+    "components": [
+      {
+        "type": "BODY",
+        "text": "Your booking request {{1}} was declined. Reason: {{2}}.",
+        "example": {
+          "body_text": [["SG-1042", "Vehicle unavailable"]]
+        }
+      }
+    ]
+  },
+  {
+    "name": "booking_expired",
+    "language": "en",
+    "category": "UTILITY",
+    "parameter_format": "POSITIONAL",
+    "components": [
+      {
+        "type": "BODY",
+        "text": "The approval for booking {{1}} expired and its slot was released. Reply BOOK to try again.",
+        "example": {
+          "body_text": [["SG-1042"]]
+        }
+      }
+    ]
+  },
+  {
+    "name": "delivery_reminder",
+    "language": "en",
+    "category": "UTILITY",
+    "parameter_format": "POSITIONAL",
+    "components": [
+      {
+        "type": "BODY",
+        "text": "Reminder for booking {{1}}. Your water delivery is scheduled for {{2}}.",
+        "example": {
+          "body_text": [["SG-1042", "2026-12-03 · 08:00–10:00"]]
+        }
+      }
+    ]
+  },
+  {
+    "name": "out_for_delivery",
+    "language": "en",
+    "category": "UTILITY",
+    "parameter_format": "POSITIONAL",
+    "components": [
+      {
+        "type": "BODY",
+        "text": "Your water delivery for booking {{1}} is on the way. Expected delivery window: {{2}}.",
+        "example": {
+          "body_text": [["SG-1042", "08:00–10:00"]]
+        }
+      }
+    ]
+  },
+  {
+    "name": "delivered",
+    "language": "en",
+    "category": "UTILITY",
+    "parameter_format": "POSITIONAL",
+    "components": [
+      {
+        "type": "BODY",
+        "text": "Booking {{1}} was delivered. Quantity: {{2}}. Amount: {{3}}.",
+        "example": {
+          "body_text": [["SG-1042", "5,000 L", "₹1,100"]]
+        }
+      }
+    ]
+  },
+  {
+    "name": "delivery_failed",
+    "language": "en",
+    "category": "UTILITY",
+    "parameter_format": "POSITIONAL",
+    "components": [
+      {
+        "type": "BODY",
+        "text": "We could not complete delivery for booking {{1}}. Reason: {{2}}.",
+        "example": {
+          "body_text": [["SG-1042", "Entry gate was locked"]]
+        }
+      }
+    ]
+  },
+  {
+    "name": "booking_cancelled_by_supplier",
+    "language": "en",
+    "category": "UTILITY",
+    "parameter_format": "POSITIONAL",
+    "components": [
+      {
+        "type": "BODY",
+        "text": "Your supplier cancelled booking {{1}}. Reason: {{2}}.",
+        "example": {
+          "body_text": [["SG-1042", "Vehicle unavailable"]]
+        }
+      }
+    ]
+  },
+  {
+    "name": "booking_cancelled_by_customer",
+    "language": "en",
+    "category": "UTILITY",
+    "parameter_format": "POSITIONAL",
+    "components": [
+      {
+        "type": "BODY",
+        "text": "Your booking {{1}} was cancelled as requested.",
+        "example": {
+          "body_text": [["SG-1042"]]
+        }
+      }
+    ]
+  },
+  {
+    "name": "reschedule_confirmed",
+    "language": "en",
+    "category": "UTILITY",
+    "parameter_format": "POSITIONAL",
+    "components": [
+      {
+        "type": "BODY",
+        "text": "Your booking {{1}} has been rescheduled to {{2}} at {{3}}.",
+        "example": {
+          "body_text": [["SG-1042", "2026-12-04", "08:00–10:00"]]
+        }
+      }
+    ]
+  },
+  {
+    "name": "reschedule_pending",
+    "language": "en",
+    "category": "UTILITY",
+    "parameter_format": "POSITIONAL",
+    "components": [
+      {
+        "type": "BODY",
+        "text": "Your reschedule request for booking {{1}} on {{2}} at {{3}} is awaiting supplier approval.",
+        "example": {
+          "body_text": [["SG-1042", "2026-12-04", "08:00–10:00"]]
+        }
+      }
+    ]
+  },
+  {
+    "name": "supplier_new_booking",
+    "language": "en",
+    "category": "UTILITY",
+    "parameter_format": "POSITIONAL",
+    "components": [
+      {
+        "type": "BODY",
+        "text": "New booking {{1}}. Customer: {{2}}. Quantity: {{3}}. Area: {{4}}. Delivery slot: {{5}}. Check Orders for details.",
+        "example": {
+          "body_text": [["SG-1042", "Priya", "5,000 L", "Varthur", "2026-12-03 · 08:00–10:00"]]
+        }
+      }
+    ]
+  },
+  {
+    "name": "supplier_booking_cancelled",
+    "language": "en",
+    "category": "UTILITY",
+    "parameter_format": "POSITIONAL",
+    "components": [
+      {
+        "type": "BODY",
+        "text": "Customer booking {{1}} is now {{2}}. Its delivery slot was {{3}}.",
+        "example": {
+          "body_text": [["SG-1042", "Cancelled", "2026-12-03 · 08:00–10:00"]]
+        }
+      }
+    ]
+  },
+  {
+    "name": "supplier_booking_rescheduled",
+    "language": "en",
+    "category": "UTILITY",
+    "parameter_format": "POSITIONAL",
+    "components": [
+      {
+        "type": "BODY",
+        "text": "Customer booking {{1}} was moved. Current status: {{2}}. New delivery slot: {{3}}.",
+        "example": {
+          "body_text": [["SG-1042", "Confirmed", "2026-12-04 · 08:00–10:00"]]
+        }
+      }
+    ]
+  },
+  {
+    "name": "supplier_handoff_request",
+    "language": "en",
+    "category": "UTILITY",
+    "parameter_format": "POSITIONAL",
+    "components": [
+      {
+        "type": "BODY",
+        "text": "Customer {{1}} asked to speak with your team about water delivery. Open WhatsApp to respond.",
+        "example": {
+          "body_text": [["+919000000010"]]
+        }
+      }
+    ]
+  },
+  {
+    "name": "supplier_approval_expiring",
+    "language": "en",
+    "category": "UTILITY",
+    "parameter_format": "POSITIONAL",
+    "components": [
+      {
+        "type": "BODY",
+        "text": "Booking {{1}} needs a decision before {{2}}. Open Pending approvals to accept or reject it.",
+        "example": {
+          "body_text": [["SG-1042", "08:00"]]
+        }
+      }
+    ]
+  },
+  {
+    "name": "supplier_slot_alert",
+    "language": "en",
+    "category": "UTILITY",
+    "parameter_format": "POSITIONAL",
+    "components": [
+      {
+        "type": "BODY",
+        "text": "Delivery capacity update for {{1}}. Availability: {{2}}.",
+        "example": {
+          "body_text": [["2026-12-03 · 08:00–10:00", "one place remaining"]]
+        }
+      }
+    ]
+  },
+  {
+    "name": "supplier_daily_summary",
+    "language": "en",
+    "category": "UTILITY",
+    "parameter_format": "POSITIONAL",
+    "components": [
+      {
+        "type": "BODY",
+        "text": "Daily delivery summary for {{1}}. Totals: {{2}}. Use the supplier menu to view the full report.",
+        "example": {
+          "body_text": [
+            ["2026-12-03", "4 orders, 3 delivered, 1 cancelled, 0 failed, ₹3,300 delivered revenue"]
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "name": "supplier_delivery_failure",
+    "language": "en",
+    "category": "UTILITY",
+    "parameter_format": "POSITIONAL",
+    "components": [
+      {
+        "type": "BODY",
+        "text": "A message for booking {{1}} could not be delivered to {{2}}. Check the booking and follow up.",
+        "example": {
+          "body_text": [["SG-1042", "the customer"]]
+        }
+      }
+    ]
+  }
+]

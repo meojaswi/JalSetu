@@ -25,6 +25,7 @@ export {
   availableDates,
   availableSlots,
   closePastSlots,
+  deliveryDayClosed,
   generateSlots,
   getSlot,
   reconcile,

@@ -18,7 +18,7 @@ import type { ClientConfig, Language } from '../config/schema.js';
 import { formatDate, formatLitres, formatRupees } from '../i18n/format.js';
 import { t, type MessageKey } from '../i18n/index.js';
 import type { CustomerReply } from './replies.js';
-import { queueSupplierEvent } from './support.js';
+import { bookingReply, notifyBookingSuppliers } from '../notifications/booking.js';
 
 export const bookingSteps = [
   'quantity',
@@ -65,6 +65,7 @@ export interface Flow {
   engine: BookingEngine;
   config: ClientConfig;
   userId: number;
+  testOwnerId?: number;
   language: Language;
   now: Date;
 }
@@ -515,6 +516,7 @@ function toDraft(flow: Flow, data: DraftContext): BookingDraft | null {
   if (!data.productId || !data.areaId || !data.slotId || !data.addressText) return null;
   return {
     userId: flow.userId,
+    ...(flow.testOwnerId === undefined ? {} : { isTest: true, createdBy: flow.testOwnerId }),
     productId: data.productId,
     areaId: data.areaId,
     slotId: data.slotId,
@@ -586,13 +588,7 @@ async function confirmBooking(
   if (data.saveAddress) await saveAddress(flow, draft);
   const slot = (await getSlot(flow.db, draft.slotId))!;
   const booking = result.booking;
-  await queueSupplierEvent(
-    flow,
-    booking,
-    when(flow, slot),
-    'supplier_new_booking',
-    booking.idempotencyKey,
-  );
+  await notifyBookingSuppliers(flow.db, flow.config, booking, slot, 'new');
   const reply = notice(flow, booking.status === 'PENDING' ? 'flow.pending' : 'flow.confirmed', {
     code: booking.code ?? '',
     when: when(flow, slot),
@@ -611,7 +607,7 @@ async function confirmBooking(
     step: 'menu',
     data: {},
     notices: [
-      reply,
+      await bookingReply(flow.db, flow.config, flow.language, booking, slot, 'new', reply),
       policy,
       ...(messages?.confirmation_note
         ? [{ type: 'text' as const, text: messages.confirmation_note }]
@@ -647,7 +643,6 @@ async function changeBooking(
   flow: Flow,
   step: 'cancel_confirm' | 'move_confirm',
   data: DraftContext,
-  flowId: string,
 ): Promise<BookingTurn> {
   if (!data.bookingId) return { step: 'bookings', data: {} };
   const actor = { kind: 'customer' as const, userId: flow.userId };
@@ -677,13 +672,8 @@ async function changeBooking(
   }
   const booking = result.booking;
   const slot = (await getSlot(flow.db, booking.slotId))!;
-  await queueSupplierEvent(
-    flow,
-    booking,
-    when(flow, slot),
-    step === 'cancel_confirm' ? 'supplier_booking_cancelled' : 'supplier_booking_rescheduled',
-    flowId,
-  );
+  const event = step === 'cancel_confirm' ? 'cancelled' : 'moved';
+  await notifyBookingSuppliers(flow.db, flow.config, booking, slot, event);
   const key =
     step === 'cancel_confirm'
       ? 'flow.cancelled'
@@ -692,7 +682,15 @@ async function changeBooking(
         : 'flow.moved';
   return withNotice(
     { step: 'detail', data: { bookingId: booking.id } },
-    notice(flow, key, { code: booking.code ?? '', when: when(flow, slot) }),
+    await bookingReply(
+      flow.db,
+      flow.config,
+      flow.language,
+      booking,
+      slot,
+      event,
+      notice(flow, key, { code: booking.code ?? '', when: when(flow, slot) }),
+    ),
   );
 }
 
@@ -811,7 +809,7 @@ export async function advanceBooking(
       break;
     case 'cancel_confirm':
     case 'move_confirm':
-      if (value === 'confirm') return changeBooking(flow, step, data, flowId);
+      if (value === 'confirm') return changeBooking(flow, step, data);
       if (value === 'detail' && data.bookingId)
         return { step: 'detail', data: { bookingId: data.bookingId } };
       break;

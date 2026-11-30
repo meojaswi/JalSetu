@@ -12,6 +12,7 @@ business:
 whatsapp:
   phone_number_id: '000000000000000'
   waba_id: '000000000000000'
+  template_languages: ['en']
 
 # Seeded once, then edited from WhatsApp (D-031).
 roles:

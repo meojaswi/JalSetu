@@ -1,12 +1,17 @@
 import type { Logger } from 'pino';
 import type { Job } from '../scheduler/index.js';
-import type { BookingEngine } from './engine.js';
+import type { ApprovalExpired, BookingEngine } from './engine.js';
 import { closePastSlots, generateSlots, reconcile, type Db } from './slots.js';
 
 const MINUTE = 60_000;
 
 /** Booking jobs from flow.md section 10. Each is safe to run twice. */
-export function jobs(db: Db, engine: BookingEngine, logger: Logger): Job[] {
+export function jobs(
+  db: Db,
+  engine: BookingEngine,
+  logger: Logger,
+  onApprovalExpired?: ApprovalExpired,
+): Job[] {
   return [
     {
       name: 'slot-generation',
@@ -22,7 +27,7 @@ export function jobs(db: Db, engine: BookingEngine, logger: Logger): Job[] {
     {
       name: 'approval-expiry',
       everyMs: MINUTE,
-      run: async () => ({ expired: await engine.expireApprovals() }),
+      run: async () => ({ expired: await engine.expireApprovals(200, onApprovalExpired) }),
     },
     {
       name: 'slot-closing',

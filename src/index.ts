@@ -8,6 +8,7 @@ import { createPool } from './db/pool.js';
 import { seed } from './db/seed.js';
 import { buildServer } from './http/server.js';
 import { createLogger } from './logging/logger.js';
+import { notificationJobs, notifyBookingStatus } from './notifications/index.js';
 import { startScheduler } from './scheduler/index.js';
 
 async function main(): Promise<void> {
@@ -40,12 +41,22 @@ async function main(): Promise<void> {
       : undefined;
   const scheduler = startScheduler(
     [
-      ...bookingJobs(pool, engine, logger),
+      ...bookingJobs(
+        pool,
+        engine,
+        logger,
+        channel ? (db, booking) => notifyBookingStatus(db, config, booking) : undefined,
+      ),
+      ...(channel ? notificationJobs(pool, config) : []),
       {
         name: 'customer_sessions',
         everyMs: 60_000,
         runOnStart: true,
-        run: async () => ({ expired: await expireCustomerSessions(pool, config) }),
+        run: async () => {
+          const expired = await expireCustomerSessions(pool, config);
+          const admin = await pool.query('DELETE FROM admin_sessions WHERE expires_at <= now()');
+          return { expired, adminExpired: admin.rowCount };
+        },
       },
       ...(channel?.jobs ?? []),
     ],

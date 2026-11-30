@@ -89,7 +89,11 @@ export const configSchema = z
       address: text.optional(),
       privacy_notice_url: z.url({ protocol: /^https$/ }),
     }),
-    whatsapp: z.strictObject({ phone_number_id: text, waba_id: text }),
+    whatsapp: z.strictObject({
+      phone_number_id: text,
+      waba_id: text,
+      template_languages: z.array(z.enum(LANGUAGES)).min(1).optional(),
+    }),
     roles: z.strictObject({
       owners: z.array(phone).min(1),
       managers: z.array(phone).default([]),
@@ -145,7 +149,7 @@ export const configSchema = z
       same_day_cutoff: clock.optional(),
     }),
     notifications: z.strictObject({
-      reminders_minutes_before: z.array(minutes.positive()).default([60]),
+      reminders_minutes_before: z.array(z.int32().positive()).default([60]),
       daily_summary_time: clock.optional(),
     }),
     payments: z.strictObject({ modes: z.array(z.enum(['cash', 'upi_on_delivery'])).min(1) }),

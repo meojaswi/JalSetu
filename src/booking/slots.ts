@@ -1,4 +1,6 @@
 import type pg from 'pg';
+import type { ClientConfig } from '../config/schema.js';
+import { withTransaction } from '../db/pool.js';
 import { bookingWindow, slotTimingRefusal, type BookingPolicy } from './policy.js';
 import { CAPACITY_STATUSES } from './states.js';
 import { addDays, dayOfWeek, zonedToUtc, type LocalDate } from './time.js';
@@ -53,13 +55,39 @@ export async function getSlot(db: Db, id: number, lock = false): Promise<Slot | 
  * existing slots, including supplier edits and disabled slots, are never changed.
  * Safe to run any number of times. Returns the number of slots created.
  */
-export async function generateSlots(db: Db, policy: BookingPolicy, now: Date): Promise<number> {
-  const { first, last } = bookingWindow(policy, now);
+export async function generateSlots(
+  db: Db,
+  policy: BookingPolicy,
+  now: Date,
+  days = policy.bookingWindowDays,
+): Promise<number> {
+  return 'release' in db
+    ? generateSlotsInTransaction(db, policy, now, days)
+    : withTransaction(db, (client) => generateSlotsInTransaction(client, policy, now, days));
+}
+
+export async function lockSlotStructure(db: pg.PoolClient): Promise<void> {
+  await db.query("SELECT pg_advisory_xact_lock(hashtext('jalsetu.slot_structure'))");
+}
+
+async function generateSlotsInTransaction(
+  db: pg.PoolClient,
+  policy: BookingPolicy,
+  now: Date,
+  days: number,
+): Promise<number> {
+  await lockSlotStructure(db);
+  const { first, last } = bookingWindow({ ...policy, bookingWindowDays: days }, now);
   const { rows: holidayRows } = await db.query<{ date: string }>(
-    `SELECT to_char(date, 'YYYY-MM-DD') AS date FROM holidays WHERE date BETWEEN $1 AND $2`,
+    `SELECT to_char(date, 'YYYY-MM-DD') AS date FROM holidays WHERE date BETWEEN $1 AND $2
+     UNION SELECT to_char(date, 'YYYY-MM-DD') FROM closed_delivery_days WHERE date BETWEEN $1 AND $2`,
     [first, last],
   );
   const holidays = new Set(holidayRows.map((row) => row.date));
+  const hoursResult = await db.query<{ value: ClientConfig['hours'] }>(
+    "SELECT value FROM settings WHERE key='hours'",
+  );
+  const hours = hoursResult.rows[0]?.value;
 
   const columns = {
     date: [] as string[],
@@ -71,7 +99,10 @@ export async function generateSlots(db: Db, policy: BookingPolicy, now: Date): P
   };
   for (let date = first; date <= last; date = addDays(date, 1)) {
     if (holidays.has(date)) continue;
-    for (const slot of policy.slotTemplate[dayOfWeek(date)] ?? []) {
+    const day = dayOfWeek(date);
+    const opening = hours?.[day];
+    for (const slot of policy.slotTemplate[day] ?? []) {
+      if (hours && (!opening || slot.start < opening.open || slot.end > opening.close)) continue;
       const startsAt = zonedToUtc(date, slot.start, policy.timeZone);
       if (startsAt <= now) continue;
       columns.date.push(date);
@@ -89,6 +120,8 @@ export async function generateSlots(db: Db, policy: BookingPolicy, now: Date): P
      SELECT d, st, et, sa, ea, c, 'template'
      FROM unnest($1::date[], $2::time[], $3::time[], $4::timestamptz[], $5::timestamptz[],
                  $6::int[]) AS t(d, st, et, sa, ea, c)
+     WHERE NOT EXISTS (SELECT 1 FROM slots s WHERE s.date=d AND s.source='manual'
+       AND s.start_time < et AND s.end_time > st)
      ON CONFLICT (date, start_time, end_time) DO NOTHING`,
     [columns.date, columns.start, columns.end, columns.startsAt, columns.endsAt, columns.capacity],
   );
@@ -135,6 +168,16 @@ export interface AvailableSlot extends Slot {
   remaining: number;
 }
 
+/** Day-level closures are independent of individual slot overrides. */
+export async function deliveryDayClosed(db: Db, date: LocalDate): Promise<boolean> {
+  const { rows } = await db.query<{ closed: boolean }>(
+    `SELECT EXISTS (SELECT 1 FROM holidays WHERE date = $1)
+       OR EXISTS (SELECT 1 FROM closed_delivery_days WHERE date = $1) AS closed`,
+    [date],
+  );
+  return rows[0]?.closed ?? false;
+}
+
 /** Slots a customer can book on a date: open, before cut-off, with space (C-06). */
 export async function availableSlots(
   db: Db,
@@ -145,6 +188,8 @@ export async function availableSlots(
   const { rows } = await db.query(
     `SELECT ${SLOT_COLUMNS} FROM slots s
      WHERE s.date = $1 AND s.status = 'OPEN' AND s.booked_count < s.capacity
+       AND NOT EXISTS (SELECT 1 FROM holidays h WHERE h.date = s.date)
+       AND NOT EXISTS (SELECT 1 FROM closed_delivery_days d WHERE d.date = s.date)
        AND s.starts_at - make_interval(mins => $2) > $3
      ORDER BY s.starts_at`,
     [date, policy.cutoffMinutes, now],
@@ -166,6 +211,8 @@ export async function availableDates(
   const { rows } = await db.query(
     `SELECT ${SLOT_COLUMNS} FROM slots s
      WHERE s.date BETWEEN $1 AND $2 AND s.status = 'OPEN' AND s.booked_count < s.capacity
+       AND NOT EXISTS (SELECT 1 FROM holidays h WHERE h.date = s.date)
+       AND NOT EXISTS (SELECT 1 FROM closed_delivery_days d WHERE d.date = s.date)
        AND s.starts_at - make_interval(mins => $3) > $4
      ORDER BY s.starts_at`,
     [first, last, policy.cutoffMinutes, now],

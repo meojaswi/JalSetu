@@ -13,6 +13,7 @@ import {
   type Refusal,
 } from './policy.js';
 import {
+  deliveryDayClosed,
   getSlot,
   releaseCapacity,
   reserveCapacity,
@@ -82,6 +83,7 @@ export type BookingResult =
   | { ok: false; reason: Refusal; price?: number };
 
 export type Clock = () => Date;
+export type ApprovalExpired = (db: pg.PoolClient, booking: Booking) => Promise<void>;
 
 /** Thrown inside a transaction to roll it back and return a refusal. */
 class Refused extends Error {
@@ -121,8 +123,8 @@ function toBooking(row: Record<string, unknown>): Booking {
 }
 
 /**
- * Slots and bookings as a pure domain service (milestone 1.3). It never sends messages:
- * every change writes a `booking_events` row, which notifications read later (1.6).
+ * Slots and bookings as a domain service. Each change writes a `booking_events` row.
+ * Callers can enqueue notifications in the same transaction, including the expiry job.
  */
 export class BookingEngine {
   constructor(
@@ -379,6 +381,7 @@ export class BookingEngine {
       const oldSlot = slots.get(booking.slotId)!;
       const newSlot = slots.get(newSlotId);
       if (!newSlot) throw new Refused('SLOT_NOT_FOUND');
+      if (await deliveryDayClosed(client, newSlot.date)) throw new Refused('SLOT_UNAVAILABLE');
 
       const refusal =
         rescheduleRefusal({ ...booking, startsAt: oldSlot.startsAt }, actor, this.policy, now) ??
@@ -441,8 +444,14 @@ export class BookingEngine {
   }
 
   /** PENDING past its approval expiry becomes EXPIRED (D-043). Returns how many. */
-  async expireApprovals(batchSize = 200): Promise<number> {
-    return this.expireDue('PENDING', 'approval_expires_at', 'approval_timeout', batchSize);
+  async expireApprovals(batchSize = 200, onExpired?: ApprovalExpired): Promise<number> {
+    return this.expireDue(
+      'PENDING',
+      'approval_expires_at',
+      'approval_timeout',
+      batchSize,
+      onExpired,
+    );
   }
 
   private async expireDue(
@@ -450,6 +459,7 @@ export class BookingEngine {
     column: 'hold_expires_at' | 'approval_expires_at',
     reason: string,
     batchSize: number,
+    onExpired?: ApprovalExpired,
   ): Promise<number> {
     let total = 0;
     for (;;) {
@@ -466,10 +476,11 @@ export class BookingEngine {
           due.map((b) => b.slotId),
         );
         for (const booking of due) {
-          await this.transition(client, booking, 'EXPIRED', now, {
+          const expired = await this.transition(client, booking, 'EXPIRED', now, {
             reason,
             set: { [column]: null },
           });
+          await onExpired?.(client, expired);
         }
         return due.length;
       });
@@ -564,6 +575,13 @@ export class BookingEngine {
 
     const slot = await getSlot(client, draft.slotId);
     if (!slot) throw new Refused('SLOT_NOT_FOUND');
+    if (
+      slot.status === 'DISABLED' ||
+      slot.status === 'CLOSED' ||
+      (await deliveryDayClosed(client, slot.date))
+    ) {
+      throw new Refused('SLOT_UNAVAILABLE');
+    }
     const timing = slotTimingRefusal(slot, this.policy, now);
     if (timing) throw new Refused(timing);
 

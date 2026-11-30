@@ -63,7 +63,9 @@ async function seedAreas(client: pg.PoolClient, config: ClientConfig): Promise<v
 }
 
 async function seedRoles(client: pg.PoolClient, config: ClientConfig): Promise<void> {
-  await client.query(`UPDATE users SET role = 'customer' WHERE role <> 'customer'`);
+  await client.query(
+    `UPDATE users SET role = 'customer', customer_test_mode = false WHERE role <> 'customer'`,
+  );
   const groups = [
     ['owner', config.roles.owners],
     ['manager', config.roles.managers],

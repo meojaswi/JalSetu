@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import type { CustomerReply } from '../conversation/index.js';
-import type { TemplateFallback } from '../conversation/support.js';
+import type { TemplateFallback } from '../notifications/outbox.js';
 
 export interface WhatsAppCredentials {
   apiVersion: string;

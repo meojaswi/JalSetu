@@ -302,7 +302,7 @@ Engine details (milestone 1.3):
 - A customer can cancel a `PENDING` request at any time. The cancellation window applies to `CONFIRMED` bookings only. Admins can cancel `PENDING`, `CONFIRMED` and `DISPATCHED` at any time.
 - Admin reschedules skip the customer window and count limits and do not need re-approval.
 - A reschedule that keeps the state still writes a `booking_events` row (`CONFIRMED` to `CONFIRMED`, reason `rescheduled`, old and new slot in `metadata`).
-- The engine does not queue messages. Notifications (1.6) read `booking_events`.
+- The engine records each transition. The caller queues notifications in the same transaction, including the approval expiry job.
 
 ---
 
@@ -389,6 +389,8 @@ flowchart TD
 
 Menu rows are filtered by role, and the permission is checked again when the action runs.
 
+Admin previews expire and are tied to the supplier session. Confirming a preview rechecks the role and current record. In customer test mode, the supplier uses a separate test profile tied to their account.
+
 ### 7.2 Orders and status
 
 ```mermaid
@@ -452,6 +454,8 @@ flowchart TD
 ```
 
 Generation never changes an existing slot, and skips holidays.
+
+Closing a day prevents new bookings and template generation for that date. Reopening the day preserves any individual slot disables. The cancel option checks the affected order count again before cancelling and queuing customer updates.
 
 ### 7.5 Pricing, areas, hours, copy, staff
 
@@ -526,7 +530,7 @@ flowchart TD
 | Event | Customer | Admins | Template |
 |---|:---:|:---:|---|
 | Booking confirmed | ✓ | ✓ | `booking_confirmed`, `supplier_new_booking` |
-| Request pending | ✓ | ✓ | `supplier_new_booking` |
+| Request pending | ✓ | ✓ | `booking_pending`, `supplier_new_booking` |
 | Accepted / rejected | ✓ | | `booking_accepted`, `booking_rejected` |
 | Reminder | ✓ | | `delivery_reminder` |
 | Dispatched | ✓ | | `out_for_delivery` |
@@ -537,8 +541,12 @@ flowchart TD
 | Rescheduled | ✓ | ✓ | `reschedule_confirmed`, `supplier_booking_rescheduled` |
 | Hand-off request | | ✓ | `supplier_handoff_request` |
 | Approval expiring | | ✓ | `supplier_approval_expiring` |
+| Approval expired | ✓ | | `booking_expired` |
 | Slot nearly full / day full | | ✓ | `supplier_slot_alert` |
 | Daily summary | | ✓ | `supplier_daily_summary` |
+| Booking-critical message permanently failed | | ✓ | `supplier_delivery_failure` |
+
+Reminder keys include the booking, reschedule count, and configured lead time. Before delivery, the worker rechecks the booking status and slot. Supplier failure alerts cover both terminal send errors and failed delivery webhooks. Alerts and summaries use a unique key per recipient. A provider acceptance followed by a local crash can still yield a duplicate on retry.
 
 ---
 

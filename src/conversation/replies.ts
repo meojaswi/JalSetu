@@ -3,6 +3,7 @@ import { dayOfWeek, localDate, localTime } from '../booking/time.js';
 import type { ClientConfig, Language } from '../config/schema.js';
 import { formatLitres, formatRupees } from '../i18n/format.js';
 import { t, type MessageKey } from '../i18n/index.js';
+import type { NotificationOptions } from '../notifications/outbox.js';
 
 export type Step = 'onboarding_language' | 'name' | 'menu' | 'more' | 'language';
 
@@ -12,10 +13,11 @@ interface Option {
   description?: string;
 }
 
-export type CustomerReply =
+export type CustomerReply = (
   | { type: 'text'; text: string }
   | { type: 'buttons'; text: string; options: Option[] }
-  | { type: 'list'; text: string; button: string; options: Option[] };
+  | { type: 'list'; text: string; button: string; options: Option[] }
+) & { notification?: NotificationOptions };
 
 type Action =
   'book' | 'bookings' | 'more' | 'status' | 'prices' | 'areas' | 'contact' | 'language' | 'menu';

@@ -1,13 +1,13 @@
 import type pg from 'pg';
+import { handleAdminMessage } from '../admin/index.js';
 import type { ClientConfig } from '../config/schema.js';
 import {
   handleCustomerMessage,
   type CustomerInput,
   type CustomerReply,
 } from '../conversation/index.js';
-import { enqueueReply, type QueuedReply } from '../conversation/support.js';
 import { withTransaction } from '../db/pool.js';
-import { t } from '../i18n/index.js';
+import { currentDelivery, enqueueReply, type QueuedReply } from '../notifications/outbox.js';
 import { TransportFailure, type WhatsAppTransport } from './whatsapp.js';
 
 interface InboundRow {
@@ -18,70 +18,6 @@ interface InboundRow {
   payload: CustomerInput | null;
   phone: string | null;
   role: string;
-  blocked: boolean;
-  language: string | null;
-}
-
-async function adminReply(db: pg.PoolClient, config: ClientConfig, row: InboundRow): Promise<void> {
-  if (row.blocked || !['owner', 'manager'].includes(row.role) || row.payload?.type !== 'text')
-    return;
-  const language =
-    config.languages.enabled.find((item) => item === row.language) ?? config.languages.default;
-  const match = /^(reply|done)\s+(\+?[1-9]\d{7,14})(?:\s+([\s\S]+))?$/i.exec(
-    row.payload.text.trim(),
-  );
-  if (!match) return;
-  const [, rawAction, rawPhone, message] = match;
-  if (!rawPhone) return;
-  const action = rawAction?.toLowerCase();
-  if (action === 'reply' && !message) return;
-  const phone = rawPhone.startsWith('+') ? rawPhone : `+${rawPhone}`;
-  const {
-    rows: [target],
-  } = await db.query<{ id: string; can_reply: boolean }>(
-    `SELECT u.id, EXISTS (
-       SELECT 1 FROM inbound_messages i WHERE i.user_id = u.id AND i.received_at > now() - interval '24 hours'
-     ) AS can_reply
-     FROM users u JOIN conversations c ON c.user_id = u.id
-     WHERE u.phone = $1 AND u.role = 'customer' AND NOT u.blocked AND c.handoff_until > now()
-     FOR UPDATE OF u`,
-    [phone],
-  );
-  let reply = t(language, 'handoff.notActive');
-  if (target && action === 'done') {
-    await db.query(
-      'UPDATE conversations SET handoff_until = NULL, updated_at = now() WHERE user_id = $1',
-      [target.id],
-    );
-    reply = t(language, 'handoff.done');
-  } else if (target && message) {
-    if (target.can_reply) {
-      await enqueueReply(
-        db,
-        target.id,
-        `relay:${row.wa_message_id}`,
-        {
-          reply: { type: 'text', text: message },
-          essential: true,
-        },
-        Number(target.id),
-      );
-      reply = t(language, 'handoff.sent');
-    } else {
-      reply = t(language, 'handoff.windowClosed', { phone });
-    }
-  }
-  await enqueueReply(
-    db,
-    row.user_id,
-    `reply:${row.wa_message_id}:admin`,
-    {
-      reply: { type: 'text', text: reply },
-      essential: true,
-    },
-    target ? Number(target.id) : undefined,
-  );
-  await db.query('UPDATE inbound_messages SET payload = NULL WHERE id = $1', [row.id]);
 }
 
 type Work = { phone: string; finalReplies: CustomerReply[] } | true | null;
@@ -91,7 +27,7 @@ async function handleOne(pool: pg.Pool, config: ClientConfig): Promise<Work> {
     const {
       rows: [row],
     } = await db.query<InboundRow>(
-      `SELECT i.id, i.wa_message_id, i.user_id, i.received_at, i.payload, u.phone, u.role, u.blocked, u.language
+      `SELECT i.id, i.wa_message_id, i.user_id, i.received_at, i.payload, u.phone, u.role
        FROM inbound_messages i JOIN users u ON u.id = i.user_id
        WHERE i.processed_at IS NULL AND i.next_attempt_at <= now() AND NOT EXISTS (
          SELECT 1 FROM inbound_messages earlier WHERE earlier.user_id = i.user_id
@@ -121,17 +57,35 @@ async function handleOne(pool: pg.Pool, config: ClientConfig): Promise<Work> {
           ]);
           if (recipient?.phone) {
             for (const [index, reply] of replies.entries()) {
-              await enqueueReply(db, row.user_id, `reply:${row.wa_message_id}:${index}`, {
-                reply,
-                essential: true,
-              });
+              await enqueueReply(
+                db,
+                row.user_id,
+                `reply:${row.wa_message_id}:${index}`,
+                { reply, essential: true },
+                reply.notification?.delivery ? Number(row.user_id) : undefined,
+              );
             }
           } else if (Date.now() - row.received_at.getTime() < 24 * 60 * 60_000) {
             // The erasure acknowledgement uses the number in memory after commit.
             result = { phone: row.phone, finalReplies: replies };
           }
         } else {
-          await adminReply(db, config, row);
+          const { replies, relatedCustomers } = await handleAdminMessage(
+            db,
+            config,
+            row.user_id,
+            row.phone,
+            row.payload,
+            row.wa_message_id,
+          );
+          for (const [index, reply] of replies.entries()) {
+            await enqueueReply(db, row.user_id, `reply:${row.wa_message_id}:admin:${index}`, {
+              reply,
+              essential: true,
+              ...(relatedCustomers.length ? { relatedCustomers } : {}),
+            });
+          }
+          await db.query('UPDATE inbound_messages SET payload = NULL WHERE id = $1', [row.id]);
         }
       }
       await db.query(
@@ -197,6 +151,13 @@ async function sendOne(pool: pg.Pool, transport: WhatsAppTransport): Promise<boo
        ORDER BY o.id LIMIT 1 FOR UPDATE OF o SKIP LOCKED`,
     );
     if (!row) return false;
+    if (!(await currentDelivery(db, row.payload?.delivery, new Date()))) {
+      await db.query(
+        "UPDATE outbound_messages SET status='dead', last_error='notification superseded', updated_at=now() WHERE id=$1",
+        [row.id],
+      );
+      return true;
+    }
     const send = row.session_open
       ? row.payload?.reply
       : row.payload?.fallback
